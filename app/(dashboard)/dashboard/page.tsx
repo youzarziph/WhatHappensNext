@@ -73,11 +73,13 @@ export default async function DashboardPage() {
           ))}
         </div>
 
-        <DashboardCharts
-          genreBreakdown={stats.genreBreakdown}
-          predictionsOverTime={stats.predictionsOverTime}
-        />
-
+       <DashboardCharts
+            genreBreakdown={stats.genreBreakdown}
+            predictionsOverTime={stats.predictionsOverTime}
+            confidenceTrend={stats.confidenceTrend}
+            modeUsage={stats.modeUsage}
+            activityHeatmap={stats.activityHeatmap}
+         />
         <div style={{ marginTop: "32px" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>

@@ -47,7 +47,8 @@ export const getUserPredictions = async (
     page,
   };
 };
-  export const getDashboardStats = async (userId: string) => {
+ 
+export const getDashboardStats = async (userId: string) => {
   await connectDB();
 
   const predictions = await PredictionModel.find({ userId }).lean();
@@ -61,6 +62,9 @@ export const getUserPredictions = async (
       topGenre: "N/A",
       genreBreakdown: [],
       predictionsOverTime: [],
+      modeUsage: [],
+      confidenceTrend: [],
+      activityHeatmap: [],
     };
   }
 
@@ -81,16 +85,73 @@ export const getUserPredictions = async (
     count,
   }));
 
-  const timeCounts: Record<string, number> = {};
+  const timeCounts: Record<string, { count: number; totalConfidence: number }> = {};
   predictions.forEach((p) => {
     const date = new Date(p.createdAt).toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
     });
-    timeCounts[date] = (timeCounts[date] || 0) + 1;
+    if (!timeCounts[date]) timeCounts[date] = { count: 0, totalConfidence: 0 };
+    timeCounts[date].count += 1;
+    timeCounts[date].totalConfidence += p.result.confidence;
   });
 
-  const predictionsOverTime = Object.entries(timeCounts).map(([date, count]) => ({
+  const predictionsOverTime = Object.entries(timeCounts).map(([date, data]) => ({
+    date,
+    count: data.count,
+  }));
+
+  const confidenceTrend = Object.entries(timeCounts).map(([date, data]) => ({
+    date,
+    avgConfidence: Math.round(data.totalConfidence / data.count),
+  }));
+
+  // Mode usage
+  const modeCounts: Record<string, number> = {
+    most_likely: 0,
+    dark_ending: 0,
+    best_ending: 0,
+    unexpected_twist: 0,
+    most_emotional: 0,
+  };
+
+  predictions.forEach((p) => {
+    if (p.result.modes && Array.isArray(p.result.modes)) {
+      p.result.modes.forEach((m: any) => {
+        if (modeCounts[m.type] !== undefined) modeCounts[m.type]++;
+      });
+    }
+  });
+
+  const modeLabels: Record<string, string> = {
+    most_likely: "Most Likely",
+    dark_ending: "Dark Ending",
+    best_ending: "Best Ending",
+    unexpected_twist: "Unexpected",
+    most_emotional: "Emotional",
+  };
+
+  const modeUsage = Object.entries(modeCounts).map(([type, count]) => ({
+    mode: modeLabels[type] || type,
+    count,
+  }));
+
+  // Activity heatmap — last 52 weeks
+  const heatmap: Record<string, number> = {};
+  const now = new Date();
+  for (let i = 364; i >= 0; i--) {
+    const d = new Date(now);
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().split("T")[0];
+    heatmap[key] = 0;
+  }
+
+  predictions.forEach((p) => {
+    const key = new Date(p.createdAt).toISOString().split("T")[0];
+    if (heatmap[key] !== undefined) heatmap[key]++;
+  });
+
+  const activityHeatmap = Object.entries(heatmap).map(([date, count]) => ({
     date,
     count,
   }));
@@ -101,5 +162,8 @@ export const getUserPredictions = async (
     topGenre,
     genreBreakdown,
     predictionsOverTime,
+    confidenceTrend,
+    modeUsage,
+    activityHeatmap,
   };
 };
