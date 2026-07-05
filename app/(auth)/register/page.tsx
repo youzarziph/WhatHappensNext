@@ -13,99 +13,98 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  useEffect(() => { setMounted(true); }, []);
 
   const handleSubmit = async () => {
     setError("");
     setLoading(true);
-
     const res = await fetch("/api/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, email, password }),
     });
-
     const json = await res.json();
     setLoading(false);
-
-    if (!res.ok) {
-      setError(json.error || "Something went wrong.");
-      return;
-    }
-
+    if (!res.ok) { setError(json.error || "Something went wrong."); return; }
     router.push("/login");
   };
 
+  const inputStyle = {
+    width: "100%",
+    backgroundColor: "#011d1c",
+    border: "1px solid #003734",
+    borderRadius: "8px",
+    padding: "14px 16px",
+    fontSize: "14px",
+    color: "#ffffff",
+    outline: "none",
+    fontFamily: "Inter, sans-serif",
+    boxSizing: "border-box" as const,
+  };
+
+  const labelStyle = {
+    fontSize: "10px",
+    fontWeight: 500,
+    letterSpacing: "2px",
+    textTransform: "uppercase" as const,
+    color: "#bbc7c6",
+  };
+
   return (
-    <main className="min-h-screen bg-neutral-50 dark:bg-neutral-950 flex items-center justify-center px-6">
-      <div className="w-full max-w-sm flex flex-col gap-6">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100">
-            Create an account
-          </h1>
-          <p className="text-sm text-neutral-500 mt-1">
-            Save and track your predictions
-          </p>
+    <main style={{ minHeight: "100vh", backgroundColor: "#012624", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px" }}>
+      <div style={{ width: "100%", maxWidth: "400px" }}>
+        <div style={{ marginBottom: "40px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
+            <div style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#00827c" }} />
+            <span style={{ fontSize: "10px", fontWeight: 500, letterSpacing: "2.4px", textTransform: "uppercase", color: "#bbc7c6" }}>Get started</span>
+          </div>
+          <h1 style={{ fontSize: "36px", fontWeight: 700, color: "#ffffff", letterSpacing: "-1px", margin: 0 }}>Create account</h1>
         </div>
 
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
-              Name
-            </label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Your name"
-              className="w-full rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 transition"
-            />
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            <label style={labelStyle}>Name</label>
+            <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" style={inputStyle} />
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
-              Email
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="w-full rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 transition"
-            />
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            <label style={labelStyle}>Email</label>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" style={inputStyle} />
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
-              Password
-            </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 transition"
-            />
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            <label style={labelStyle}>Password</label>
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" style={inputStyle} />
           </div>
 
-          {error && (
-            <p className="text-sm text-red-500 text-center">{error}</p>
-          )}
+          {error && <p style={{ fontSize: "12px", color: "#ef4444", margin: 0 }}>{error}</p>}
 
           <button
             onClick={handleSubmit}
             disabled={!mounted || loading || !name || !email || !password}
-            className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-neutral-300 dark:disabled:bg-neutral-700 disabled:cursor-not-allowed text-white font-medium py-3 rounded-xl transition text-sm"
+            style={{
+              width: "100%",
+              background: !mounted || loading || !name || !email || !password ? "#003734" : "linear-gradient(90deg, #00827c, #cbfffc)",
+              color: !mounted || loading || !name || !email || !password ? "#bbc7c6" : "#011d1c",
+              fontSize: "11px",
+              fontWeight: 500,
+              padding: "16px",
+              borderRadius: "6px",
+              border: "none",
+              cursor: !mounted || loading || !name || !email || !password ? "not-allowed" : "pointer",
+              letterSpacing: "1.4px",
+              textTransform: "uppercase",
+              transition: "all 0.2s",
+              marginTop: "8px",
+            }}
           >
-            {loading ? "Creating account..." : "Create account"}
+            {loading ? "Creating account..." : "Create account →"}
           </button>
         </div>
 
-        <p className="text-center text-sm text-neutral-500">
+        <p style={{ textAlign: "center", fontSize: "13px", color: "#bbc7c6", marginTop: "24px" }}>
           Already have an account?{" "}
-          <Link href="/login" className="text-purple-600 hover:underline">
+          <Link href="/login" style={{ color: "#cbfffc", textDecoration: "underline", textUnderlineOffset: "3px" }}>
             Sign in
           </Link>
         </p>
