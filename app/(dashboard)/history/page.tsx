@@ -2,6 +2,8 @@ import { auth } from "@/auth";
 import { getUserPredictions } from "@/services/user";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import PublishButton from "@/components/prediction/PublishButton";
+import AccuracyButton from "@/components/prediction/AccuracyButton";
 
 interface Props {
   searchParams: Promise<{ page?: string; search?: string }>;
@@ -146,6 +148,7 @@ export default async function HistoryPage({ searchParams }: Props) {
                   gap: "10px",
                 }}
               >
+                {/* Top row: genre + publish + date */}
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                   <span style={{
                     fontSize: "10px",
@@ -159,19 +162,31 @@ export default async function HistoryPage({ searchParams }: Props) {
                   }}>
                     {p.result.genre}
                   </span>
-                  <span style={{ fontSize: "11px", color: "#bbc7c6" }}>
-                    {new Date(p.createdAt).toLocaleDateString()}
-                  </span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <PublishButton predictionId={p._id.toString()} initialIsPublic={p.isPublic} />
+                    <span style={{ fontSize: "11px", color: "#bbc7c6" }}>
+                      {new Date(p.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
                 </div>
+
+                {/* Story */}
                 <p style={{ fontSize: "14px", color: "#bbc7c6", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {p.story}
                 </p>
+
+                {/* Prediction */}
                 <p style={{ fontSize: "14px", color: "#ffffff", margin: 0, lineHeight: 1.5 }}>
                   {p.result.mainPrediction}
                 </p>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <span style={{ fontSize: "10px", color: "#bbc7c6", letterSpacing: "1px", textTransform: "uppercase" }}>Confidence</span>
-                  <span style={{ fontSize: "11px", color: "#cbfffc", fontWeight: 500 }}>{p.result.confidence}%</span>
+
+                {/* Bottom row: confidence + accuracy */}
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ fontSize: "10px", color: "#bbc7c6", letterSpacing: "1px", textTransform: "uppercase" }}>Confidence</span>
+                    <span style={{ fontSize: "11px", color: "#cbfffc", fontWeight: 500 }}>{p.result.confidence}%</span>
+                  </div>
+                  <AccuracyButton predictionId={p._id.toString()} initialAccuracy={p.isCorrect ?? null} />
                 </div>
               </div>
             ))}
@@ -184,7 +199,7 @@ export default async function HistoryPage({ searchParams }: Props) {
             {currentPage > 1 && (
               <Link
                 href={`/history?page=${currentPage - 1}${searchQuery ? `&search=${searchQuery}` : ""}`}
-                style={{ padding: "8px 14px", fontSize: "13px", borderRadius: "6px", border: "1px solid #003734", color: "#bbc7c6", textDecoration: "none", transition: "all 0.2s" }}
+                style={{ padding: "8px 14px", fontSize: "13px", borderRadius: "6px", border: "1px solid #003734", color: "#bbc7c6", textDecoration: "none" }}
               >
                 ←
               </Link>
@@ -199,7 +214,6 @@ export default async function HistoryPage({ searchParams }: Props) {
                   borderRadius: "6px",
                   border: "1px solid #003734",
                   textDecoration: "none",
-                  transition: "all 0.2s",
                   backgroundColor: pageNum === currentPage ? "#00827c" : "transparent",
                   color: pageNum === currentPage ? "#ffffff" : "#bbc7c6",
                 }}

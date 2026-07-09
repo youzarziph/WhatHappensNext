@@ -1,6 +1,7 @@
 import { connectDB } from "@/lib/mongodb";
 import PredictionModel from "@/models/Prediction";
 import { PredictionResult } from "@/types";
+import VoteModel from "@/models/Vote";
 
 export const savePrediction = async (
   userId: string,
@@ -166,4 +167,190 @@ export const getDashboardStats = async (userId: string) => {
     modeUsage,
     activityHeatmap,
   };
+};
+ 
+export const getPublicPredictions = async (
+  page: number = 1,
+  genre: string = "",
+  sort: string = "top"
+) => {
+  await connectDB();
+
+  const limit = 10;
+  const skip = (page - 1) * limit;
+
+  const query: any = { isPublic: true };
+  if (genre) query["result.genre"] = { $regex: genre, $options: "i" };
+
+  const sortOption = sort === "top" ? { upvotes: -1 } : { createdAt: -1 };
+
+  const [predictions, total] = await Promise.all([
+    PredictionModel.find(query)
+      .sort(sortOption)
+      .skip(skip)
+      .limit(limit)
+      .populate("userId", "name")
+      .lean(),
+    PredictionModel.countDocuments(query),
+  ]);
+
+  return {
+    predictions,
+    total,
+    pages: Math.ceil(total / limit),
+    page,
+  };
+};
+
+export const togglePublic = async (predictionId: string, userId: string) => {
+  await connectDB();
+
+  const mongoose = require("mongoose");
+  const db = mongoose.connection.db;
+  const collection = db.collection("predictions");
+
+  const prediction = await collection.findOne({
+    _id: new mongoose.Types.ObjectId(predictionId),
+  });
+
+  if (!prediction) throw new Error("Prediction not found");
+
+  const newValue = prediction.isPublic === true ? false : true;
+
+  await collection.updateOne(
+    { _id: new mongoose.Types.ObjectId(predictionId) },
+    {
+      $set: {
+        isPublic: newValue,
+        upvotes: prediction.upvotes ?? 0,
+        downvotes: prediction.downvotes ?? 0,
+      },
+    }
+  );
+
+  console.log("Force updated isPublic to:", newValue);
+  return newValue;
+};
+
+export const votePrediction = async (
+  predictionId: string,
+  userId: string,
+  type: "up" | "down"
+) => {
+  await connectDB();
+
+  const existing = await VoteModel.findOne({ predictionId, userId });
+
+  if (existing) {
+    if (existing.type === type) {
+      await VoteModel.deleteOne({ _id: existing._id });
+      const field = type === "up" ? "upvotes" : "downvotes";
+      await PredictionModel.findByIdAndUpdate(predictionId, { $inc: { [field]: -1 } });
+      return { action: "removed" };
+    } else {
+      const oldField = existing.type === "up" ? "upvotes" : "downvotes";
+      const newField = type === "up" ? "upvotes" : "downvotes";
+      existing.type = type;
+      await existing.save();
+      await PredictionModel.findByIdAndUpdate(predictionId, {
+        $inc: { [oldField]: -1, [newField]: 1 },
+      });
+      return { action: "changed" };
+    }
+  } else {
+    await VoteModel.create({ predictionId, userId, type });
+    const field = type === "up" ? "upvotes" : "downvotes";
+    await PredictionModel.findByIdAndUpdate(predictionId, { $inc: { [field]: 1 } });
+    return { action: "added" };
+  }
+};
+
+export const getLeaderboard = async () => {
+  await connectDB();
+
+  const result = await PredictionModel.aggregate([
+    { $match: { isPublic: true } },
+    {
+      $group: {
+        _id: "$userId",
+        totalUpvotes: { $sum: "$upvotes" },
+        totalPredictions: { $sum: 1 },
+        avgConfidence: { $avg: "$result.confidence" },
+      },
+    },
+    { $sort: { totalUpvotes: -1 } },
+    { $limit: 10 },
+    {
+      $lookup: {
+        from: "users",
+        localField: "_id",
+        foreignField: "_id",
+        as: "user",
+      },
+    },
+    { $unwind: "$user" },
+    {
+      $project: {
+        name: "$user.name",
+        totalUpvotes: 1,
+        totalPredictions: 1,
+        avgConfidence: { $round: ["$avgConfidence", 0] },
+      },
+    },
+  ]);
+
+  return result;
+};
+
+export const getUserStreak = async (userId: string) => {
+  await connectDB();
+
+  const predictions = await PredictionModel.find({ userId })
+    .sort({ createdAt: -1 })
+    .lean();
+
+  if (predictions.length === 0) return { current: 0, longest: 0 };
+
+  const dates = [...new Set(
+    predictions.map(p => new Date(p.createdAt).toISOString().split("T")[0])
+  )].sort().reverse();
+
+  let currentStreak = 0;
+  let longestStreak = 0;
+  let tempStreak = 1;
+
+  const today = new Date().toISOString().split("T")[0];
+  const yesterday = new Date(Date.now() - 86400000).toISOString().split("T")[0];
+
+  if (dates[0] !== today && dates[0] !== yesterday) {
+    currentStreak = 0;
+  } else {
+    currentStreak = 1;
+    for (let i = 1; i < dates.length; i++) {
+      const prev = new Date(dates[i - 1]);
+      const curr = new Date(dates[i]);
+      const diff = (prev.getTime() - curr.getTime()) / 86400000;
+      if (diff === 1) {
+        currentStreak++;
+      } else {
+        break;
+      }
+    }
+  }
+
+  for (let i = 1; i < dates.length; i++) {
+    const prev = new Date(dates[i - 1]);
+    const curr = new Date(dates[i]);
+    const diff = (prev.getTime() - curr.getTime()) / 86400000;
+    if (diff === 1) {
+      tempStreak++;
+      longestStreak = Math.max(longestStreak, tempStreak);
+    } else {
+      tempStreak = 1;
+    }
+  }
+
+  longestStreak = Math.max(longestStreak, currentStreak);
+
+  return { current: currentStreak, longest: longestStreak };
 };

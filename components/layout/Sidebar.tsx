@@ -4,6 +4,21 @@ import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import {
+  Sparkles,
+  LayoutDashboard,
+  History,
+  LogOut,
+  LogIn,
+  UserPlus,
+  ChevronLeft,
+  ChevronRight,
+  User,
+  Users,
+  Trophy,
+} from "lucide-react";
+
+
 
 const menuStyles = `
 .staggered-menu-wrapper {
@@ -228,13 +243,15 @@ export default function StaggeredMenu() {
   const busyRef = useRef(false);
   const itemEntranceTweenRef = useRef<gsap.core.Tween | null>(null);
 
-  const navItems: MenuItem[] = [
-    { label: "Predict", href: "/" },
-    ...(session ? [
-      { label: "Dashboard", href: "/dashboard" },
-      { label: "History", href: "/history" },
-    ] : []),
-  ];
+ 
+
+  const navItems = [
+  { href: "/", icon: Sparkles, label: "Predict" },
+  { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
+  { href: "/history", icon: History, label: "History" },
+  { href: "/community", icon: Users, label: "Community" },
+  { href: "/leaderboard", icon: Trophy, label: "Leaderboard" },
+];
 
   useLayoutEffect(() => {
     const ctx = gsap.context(() => {
