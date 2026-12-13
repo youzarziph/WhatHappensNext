@@ -146,14 +146,14 @@ const menuStyles = `
   position: relative;
   color: #ffffff;
   font-weight: 600;
-  font-size: clamp(2.5rem, 5vw, 3.5rem);
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
   cursor: pointer;
   line-height: 1;
   letter-spacing: -2px;
   text-transform: uppercase;
   display: inline-block;
   text-decoration: none;
-  padding-right: 1.4em;
+  padding-right: 1.8em;
   background: none;
   border: none;
   font-family: inherit;
@@ -245,8 +245,8 @@ export default function StaggeredMenu() {
 
  
 
-  const navItems = [
-  { href: "/", icon: Sparkles, label: "Predict" },
+const navItems = [
+  { href: "/predict", icon: Sparkles, label: "Predict" },
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/history", icon: History, label: "History" },
   { href: "/community", icon: Users, label: "Community" },
