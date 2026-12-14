@@ -5,7 +5,7 @@ import Link from "next/link";
 export default async function LeaderboardPage() {
   const session = await auth();
   const leaderboard = await getLeaderboard();
-  const streak = session?.user ? await getUserStreak((session.user as any).id) : null;
+  const streak = session?.user ? await getUserStreak(session.user.id) : null;
 
   return (
     <main style={{ minHeight: "100vh", backgroundColor: "#012624", fontFamily: "Inter, sans-serif", color: "#fff" }}>
@@ -58,9 +58,9 @@ export default async function LeaderboardPage() {
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            {leaderboard.map((user: any, i: number) => (
+            {leaderboard.map((user, i) => (
               <div
-                key={user._id}
+                key={String(user._id)}
                 style={{
                   backgroundColor: i === 0 ? "#003734" : "#011d1c",
                   border: `1px solid ${i === 0 ? "#00827c" : "#003734"}`,

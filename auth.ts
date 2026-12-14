@@ -17,23 +17,22 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
           await connectDB();
 
-          const user = await User.findOne({
-            email: credentials.email,
-          }).lean();
+          const email = String(credentials.email).trim().toLowerCase();
+          const user = await User.findOne({ email }).lean();
 
           if (!user) return null;
 
           const isValid = await bcrypt.compare(
-            credentials.password as string,
-            user.password as string
+            String(credentials.password),
+            user.password
           );
 
           if (!isValid) return null;
 
           return {
-            id: (user as any)._id.toString(),
-            name: user.name as string,
-            email: user.email as string,
+            id: String(user._id),
+            name: user.name,
+            email: user.email,
           };
         } catch (error) {
           console.error("Auth error:", error);
@@ -54,7 +53,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       return token;
     },
     async session({ session, token }) {
-      if (session.user) (session.user as any).id = token.id;
+      if (session.user && typeof token.id === "string") session.user.id = token.id;
       return session;
     },
   },

@@ -1,51 +1,40 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import { handleApiError, tooManyRequests } from "@/lib/api";
 import { connectDB } from "@/lib/mongodb";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { registerSchema } from "@/lib/schemas";
 import User from "@/models/User";
 
 export async function POST(req: NextRequest) {
   try {
-    console.log("Register route hit");
-    const body = await req.json();
-    console.log("Body received:", body);
-    
-    const { name, email, password } = body;
+    const limit = rateLimit(`register:${clientIp(req.headers)}`, 5, 10 * 60_000);
+    if (!limit.ok) return tooManyRequests(limit.retryAfterSec);
 
-    if (!name || !email || !password) {
+    const parsed = registerSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "All fields are required." },
+        { error: parsed.error.issues[0]?.message ?? "Invalid request." },
         { status: 400 }
       );
     }
+    const { name, email, password } = parsed.data;
 
-    if (password.length < 6) {
-      return NextResponse.json(
-        { error: "Password must be at least 6 characters." },
-        { status: 400 }
-      );
-    }
-
-    console.log("Connecting to DB...");
     await connectDB();
-    console.log("DB connected");
-
-    const existing = await User.findOne({ email });
-    if (existing) {
-      return NextResponse.json(
-        { error: "Email already registered." },
-        { status: 400 }
-      );
-    }
 
     const hashed = await bcrypt.hash(password, 12);
-    await User.create({ name, email, password: hashed });
+    try {
+      await User.create({ name, email, password: hashed });
+    } catch (err) {
+      // 11000 = duplicate key: the unique index on email is the source of truth (no check-then-insert race).
+      if ((err as { code?: number }).code === 11000) {
+        return NextResponse.json({ error: "Email already registered." }, { status: 409 });
+      }
+      throw err;
+    }
 
-    return NextResponse.json({ message: "Account created successfully." });
+    return NextResponse.json({ message: "Account created successfully." }, { status: 201 });
   } catch (error) {
-    console.error("Register error:", error);
-    return NextResponse.json(
-      { error: "Something went wrong." },
-      { status: 500 }
-    );
+    return handleApiError(error, "Register error");
   }
 }

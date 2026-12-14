@@ -47,7 +47,13 @@ const labelStyle = {
   marginBottom: "20px",
 };
 
-const CustomTooltip = ({ active, payload, label }: any) => {
+interface TooltipProps {
+  active?: boolean;
+  payload?: { value?: number | string }[];
+  label?: string | number;
+}
+
+const CustomTooltip = ({ active, payload, label }: TooltipProps) => {
   if (active && payload && payload.length) {
     return (
       <div style={{ background: "#003734", border: "1px solid #00827c", borderRadius: "8px", padding: "8px 14px" }}>

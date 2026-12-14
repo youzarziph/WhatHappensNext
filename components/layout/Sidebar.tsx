@@ -8,12 +8,6 @@ import {
   Sparkles,
   LayoutDashboard,
   History,
-  LogOut,
-  LogIn,
-  UserPlus,
-  ChevronLeft,
-  ChevronRight,
-  User,
   Users,
   Trophy,
 } from "lucide-react";
@@ -216,11 +210,6 @@ const menuStyles = `
   .sm-prelayers { width: 100%; left: 0; right: 0; }
 }
 `;
-
-interface MenuItem {
-  label: string;
-  href: string;
-}
 
 export default function StaggeredMenu() {
   const { data: session } = useSession();

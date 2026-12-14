@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { handleApiError } from "@/lib/api";
+import { voteSchema } from "@/lib/schemas";
 import { votePrediction } from "@/services/user";
 
 export async function POST(
@@ -8,20 +10,19 @@ export async function POST(
 ) {
   try {
     const session = await auth();
-    if (!session?.user) {
+    if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { id } = await params;
-    const { type } = await req.json();
-
-    if (type !== "up" && type !== "down") {
+    const parsed = voteSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
       return NextResponse.json({ error: "Invalid vote type" }, { status: 400 });
     }
 
-    const result = await votePrediction(id, (session.user as any).id, type);
+    const { id } = await params;
+    const result = await votePrediction(id, session.user.id, parsed.data.type);
     return NextResponse.json(result);
   } catch (error) {
-    return NextResponse.json({ error: "Something went wrong" }, { status: 500 });
+    return handleApiError(error, "Vote error");
   }
 }

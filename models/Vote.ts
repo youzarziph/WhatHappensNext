@@ -1,4 +1,4 @@
-import mongoose, { Schema, Document } from "mongoose";
+import mongoose, { Schema, Document, Model } from "mongoose";
 
 export interface IVote extends Document {
   predictionId: mongoose.Types.ObjectId;
@@ -16,4 +16,8 @@ const VoteSchema = new Schema<IVote>({
 
 VoteSchema.index({ predictionId: 1, userId: 1 }, { unique: true });
 
-export default mongoose.models.Vote || mongoose.model<IVote>("Vote", VoteSchema);
+const VoteModel =
+  (mongoose.models.Vote as Model<IVote> | undefined) ??
+  mongoose.model<IVote>("Vote", VoteSchema);
+
+export default VoteModel;

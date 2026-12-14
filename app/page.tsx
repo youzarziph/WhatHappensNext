@@ -2,9 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { motion, type Variants } from "framer-motion";
 
-const fadeUp = {
+const fadeUp: Variants = {
   hidden: { opacity: 0, y: 40 },
   visible: (i: number) => ({
     opacity: 1, y: 0,
@@ -138,7 +138,7 @@ export default function LandingPage() {
             {features.map((f, i) => (
               <motion.div key={f.title} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.08 }}
                 style={{ background: "#011d1c", border: "1px solid #003734", borderRadius: "16px", padding: "28px", transition: "border-color 0.2s" }}
-                whileHover={{ borderColor: "#00827c" } as any}>
+                whileHover={{ borderColor: "#00827c" }}>
                 <div style={{ fontSize: "24px", marginBottom: "16px" }}>{f.icon}</div>
                 <div style={{ fontSize: "15px", fontWeight: 600, color: "#fff", marginBottom: "8px" }}>{f.title}</div>
                 <div style={{ fontSize: "13px", color: "#bbc7c6", lineHeight: 1.6 }}>{f.desc}</div>

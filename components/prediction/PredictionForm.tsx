@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useMounted } from "@/lib/use-mounted";
+import { useState } from "react";
 import { PredictionResult } from "@/types";
 
 interface Props {
@@ -11,11 +12,7 @@ interface Props {
 export default function PredictionForm({ onResult, onLoading }: Props) {
   const [story, setStory] = useState("");
   const [error, setError] = useState("");
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useMounted();
 
   const handleSubmit = async () => {
     setError("");

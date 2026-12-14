@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { PredictionResult, PredictionMode } from "@/types";
+import type { PredictionResult as TPredictionResult } from "@/types";
 
 interface Props {
-  result: PredictionResult;
+  result: TPredictionResult;
   story: string;
   onReset: () => void;
-  onPredict: (newStory: string) => void;
+  onRepredict: (newStory: string) => void;
 }
 
 const modeColors: Record<string, { bg: string; color: string; border: string }> = {

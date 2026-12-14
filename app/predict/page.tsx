@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion, type Variants } from "framer-motion";
 import PredictionForm from "@/components/prediction/PredictionForm";
 import PredictionResult from "@/components/prediction/PredictionResult";
 import Particles from "@/components/ui/Particles";
 import { PredictionResult as TPredictionResult } from "@/types";
 
-const fadeUp = {
+const fadeUp: Variants = {
   hidden: { opacity: 0, y: 30 },
   visible: (i: number) => ({
     opacity: 1,

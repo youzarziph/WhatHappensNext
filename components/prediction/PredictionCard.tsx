@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import type { PredictionDTO } from "@/types";
 
 interface Props {
-  prediction: any;
+  prediction: PredictionDTO;
   showVotes?: boolean;
   onVote?: (id: string, type: "up" | "down") => void;
   votedIds?: Record<string, "up" | "down">;
@@ -132,7 +133,7 @@ export default function PredictionCard({ prediction: p, showVotes, onVote, voted
                 <div>
                   <p style={{ fontSize: "10px", fontWeight: 500, letterSpacing: "2px", textTransform: "uppercase", color: "#bbc7c6", margin: "0 0 12px 0" }}>Survival Chances</p>
                   <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                    {p.result.characters.map((char: any) => (
+                    {p.result.characters.map((char) => (
                       <div key={char.name} style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                         <span style={{ fontSize: "13px", color: "#fff", minWidth: "100px" }}>{char.name}</span>
                         <div style={{ flex: 1 }}><ConfidenceBar value={char.survivalChance} /></div>

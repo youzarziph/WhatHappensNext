@@ -1,32 +1,15 @@
 "use client";
 
+import type { PredictionDTO } from "@/types";
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import PredictionCard from "@/components/prediction/PredictionCard";
 
-interface PublicPrediction {
-  _id: string;
-  story: string;
-  result: {
-    mainPrediction: string;
-    confidence: number;
-    genre: string;
-    characters?: { name: string; survivalChance: number }[];
-    whatIf?: string;
-    alternativeTimeline?: string;
-  };
-  upvotes: number;
-  downvotes: number;
-  userId: { name: string };
-  createdAt: string;
-}
-
 export default function CommunityPage() {
   const { data: session } = useSession();
-  const [predictions, setPredictions] = useState<PublicPrediction[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [predictions, setPredictions] = useState<PredictionDTO[]>([]);
   const [sort, setSort] = useState("top");
   const [genre, setGenre] = useState("");
   const [page, setPage] = useState(1);
@@ -34,51 +17,65 @@ export default function CommunityPage() {
   const [pages, setPages] = useState(1);
   const [votedIds, setVotedIds] = useState<Record<string, "up" | "down">>({});
 
-  const fetchPredictions = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/community?page=${page}&sort=${sort}&genre=${genre}`);
-      const data = await res.json();
-      setPredictions(data.predictions || []);
-      setTotal(data.total || 0);
-      setPages(data.pages || 1);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Loading is derived: we're loading until the results for the *current* filters have arrived.
+  const requestKey = `${page}|${sort}|${genre}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const loading = loadedKey !== requestKey;
 
-  useEffect(() => { fetchPredictions(); }, [page, sort, genre]);
+  useEffect(() => {
+    let cancelled = false;
+    const params = new URLSearchParams({ page: String(page), sort, genre });
+
+    fetch(`/api/community?${params}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+      .then((data) => {
+        if (cancelled) return;
+        setPredictions(data.predictions || []);
+        setTotal(data.total || 0);
+        setPages(data.pages || 1);
+        setLoadedKey(requestKey);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setPredictions([]);
+        setLoadedKey(requestKey);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [page, sort, genre, requestKey]);
 
   const handleVote = async (id: string, type: "up" | "down") => {
     if (!session) return;
 
-    const prev = votedIds[id];
+    try {
+      const res = await fetch(`/api/predictions/${id}/vote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type }),
+      });
+      if (!res.ok) return; // e.g. voting on your own prediction: leave the UI unchanged
 
-    setPredictions(current => current.map(p => {
-      if (p._id !== id) return p;
-      let upvotes = p.upvotes;
-      let downvotes = p.downvotes;
+      // The server is the source of truth for counts and for what the vote now is.
+      const { action, upvotes, downvotes } = (await res.json()) as {
+        action: "added" | "changed" | "removed";
+        upvotes: number;
+        downvotes: number;
+      };
 
-      if (prev === type) {
-        if (type === "up") upvotes--;
-        else downvotes--;
-        setVotedIds(v => { const n = { ...v }; delete n[id]; return n; });
-      } else {
-        if (prev === "up") upvotes--;
-        if (prev === "down") downvotes--;
-        if (type === "up") upvotes++;
-        else downvotes++;
-        setVotedIds(v => ({ ...v, [id]: type }));
-      }
-
-      return { ...p, upvotes, downvotes };
-    }));
-
-    await fetch(`/api/predictions/${id}/vote`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type }),
-    });
+      setPredictions((current) =>
+        current.map((p) => (p._id === id ? { ...p, upvotes, downvotes } : p))
+      );
+      setVotedIds((v) => {
+        const next = { ...v };
+        if (action === "removed") delete next[id];
+        else next[id] = type;
+        return next;
+      });
+    } catch {
+      // network error: nothing changed locally, so nothing to roll back
+    }
   };
 
   return (

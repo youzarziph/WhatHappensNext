@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { connectDB } from "@/lib/mongodb";
-import PredictionModel from "@/models/Prediction";
+import { handleApiError } from "@/lib/api";
+import { accuracySchema } from "@/lib/schemas";
+import { setAccuracy } from "@/services/user";
 
 export async function POST(
   req: NextRequest,
@@ -9,21 +10,19 @@ export async function POST(
 ) {
   try {
     const session = await auth();
-    if (!session?.user) {
+    if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const parsed = accuracySchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: "isCorrect must be true or false" }, { status: 400 });
+    }
+
     const { id } = await params;
-    const { isCorrect } = await req.json();
-
-    await connectDB();
-
-    await PredictionModel.findByIdAndUpdate(id, {
-      $set: { isCorrect },
-    });
-
+    const isCorrect = await setAccuracy(id, session.user.id, parsed.data.isCorrect);
     return NextResponse.json({ isCorrect });
   } catch (error) {
-    return NextResponse.json({ error: "Something went wrong" }, { status: 500 });
+    return handleApiError(error, "Accuracy error");
   }
 }

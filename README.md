@@ -1,118 +1,86 @@
 # What Happens Next?
 
-AI-powered story prediction engine. Paste any story, anime scene, book chapter, or movie summary and get predictions, character survival chances, and alternative timelines.
+Paste a story, anime scene, book chapter or movie summary and get an AI-generated forecast of what happens next: five outcome scenarios, character survival odds, the clues behind each prediction, and a "what if" alternative. Save your predictions, publish them to a community feed, vote on others', and track how often yours come true.
 
-## Live Demo
-
-Coming soon — deploying in Phase 5.
-
-## Stack
-
-- **Framework**: Next.js 16 (App Router)
-- **Styling**: Tailwind CSS + Inline Styles
-- **AI**: Google Gemini 2.5 Flash
-- **Database**: MongoDB Atlas
-- **Auth**: NextAuth.js v5
-- **Charts**: Recharts
-- **Animations**: Framer Motion
-- **Language**: TypeScript
-
-## Getting Started
-
-1. Clone the repo
-2. Run `npm install`
-3. Copy `.env.example` to `.env.local` and fill in your keys
-4. Run `npm run dev`
-5. Open http://localhost:3000
-
-## Environment Variables
-
-```env
-GEMINI_API_KEY=your_gemini_api_key
-MONGODB_URI=your_mongodb_connection_string
-NEXTAUTH_SECRET=your_nextauth_secret
-NEXTAUTH_URL=http://localhost:3000
-```
-
-## Project Structure
-
-```
-app/
-  (auth)/
-    login/           → Login page
-    register/        → Register page
-  (dashboard)/
-    dashboard/       → Dashboard with stats and charts
-    history/         → Prediction history with search and pagination
-  api/
-    predict/         → POST endpoint for AI predictions
-    auth/
-      [...nextauth]/ → NextAuth handler
-      register/      → Register endpoint
-  page.tsx           → Home page
-  layout.tsx         → Root layout + providers
-components/
-  dashboard/
-    DashboardCharts.tsx → Recharts bar and pie charts
-  layout/
-    Navbar.tsx       → Navbar with session state
-  prediction/
-    PredictionForm.tsx   → Story input form
-    PredictionResult.tsx → Prediction results display
-  providers.tsx      → SessionProvider wrapper
-lib/
-  gemini.ts          → Gemini AI client setup
-  mongodb.ts         → MongoDB connection
-models/
-  User.ts            → User schema
-  Prediction.ts      → Prediction schema (with index)
-services/
-  prediction.ts      → AI prompt builder + response parser
-  user.ts            → Save predictions, fetch history, dashboard stats
-types/
-  index.ts           → Shared TypeScript interfaces
-auth.ts              → NextAuth config
-```
+**Live demo:** not deployed yet.
 
 ## Features
 
-### Phase 1 — Core Prediction Engine ✅
-- Paste any story and get an AI prediction
-- Confidence score for the prediction
-- Character survival chances with color-coded badges
-- Alternative timeline generation
-- Genre detection
+- **Prediction engine** - Gemini 2.5 Flash returns structured JSON (most likely, dark ending, best ending, twist, most emotional), validated with Zod before it reaches the UI.
+- **Accounts** - email + password registration, bcrypt hashing, NextAuth v5 JWT sessions.
+- **History** - saved predictions with search and pagination.
+- **Dashboard** - totals, average confidence, genre and mode breakdowns, activity heatmap (Recharts).
+- **Community** - publish predictions, upvote/downvote, mark your own as correct/incorrect, leaderboard and daily streaks.
 
-### Phase 2 — Auth + Database ✅
-- User registration and login
-- Secure password hashing with bcrypt
-- JWT session management
-- MongoDB Atlas for data storage
-- Navbar updates based on session state
+## Tech stack
 
-### Phase 3 — Optimization ✅
-- Save predictions to MongoDB automatically when logged in
-- Prediction history page
-- Search by story, genre, or prediction text
-- Pagination (5 predictions per page)
-- Indexed MongoDB queries for performance
+Next.js 16 (App Router) - React 19 - TypeScript - Tailwind CSS v4 - MongoDB + Mongoose - NextAuth v5 - Google Gemini - Zod - Framer Motion / GSAP - Recharts - Vitest
 
-### Phase 4 — Dashboard + Analytics ✅
-- Stats cards: total predictions, average confidence, top genre
-- Bar chart: predictions over time
-- Pie chart: genre breakdown
-- Recent activity feed
-- Link to full history
+## Getting started
 
-### Phase 5 — Deployment (coming soon)
-- Deploy to Vercel
-- Environment variables setup
-- Production testing checklist
+```bash
+git clone https://github.com/youzarziph/WhatHappensNext.git
+cd WhatHappensNext
+npm install
+cp .env.example .env.local   # then fill in the values
+npm run dev
+```
 
-## Phase Roadmap
+Open http://localhost:3000.
 
-- [x] Phase 1 — Core prediction engine
-- [x] Phase 2 — Auth + save predictions (NextAuth + MongoDB)
-- [x] Phase 3 — Pagination, search, filtering
-- [x] Phase 4 — Dashboard, analytics, charts
-- [ ] Phase 5 — Deploy to Vercel
+| Variable         | Purpose                                                       |
+| ---------------- | ------------------------------------------------------------- |
+| `GEMINI_API_KEY` | Google AI Studio API key                                      |
+| `MONGODB_URI`    | MongoDB connection string (Atlas or local)                    |
+| `AUTH_SECRET`    | Signs session tokens. Generate with `npx auth secret`         |
+
+## Scripts
+
+| Command             | What it does                    |
+| ------------------- | ------------------------------- |
+| `npm run dev`       | Start the dev server            |
+| `npm run build`     | Production build                |
+| `npm run lint`      | ESLint                          |
+| `npm run typecheck` | `tsc --noEmit`                  |
+| `npm test`          | Vitest unit tests               |
+
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, tests and a build on every push and PR.
+
+## Project structure
+
+```
+app/            Routes: pages (auth, dashboard, history, community, leaderboard) and API handlers
+  api/predict           POST - generate (and save, if logged in) a prediction
+  api/predictions/[id]  publish / vote / accuracy - owner- and auth-checked
+  api/community         GET - public feed
+components/     UI (prediction, dashboard, layout, providers)
+lib/            Mongo connection, Gemini client, Zod schemas, rate limiter, helpers
+models/         Mongoose schemas (User, Prediction, Vote)
+services/       Business logic (prompt + AI response parsing, predictions, votes, stats)
+types/          Types derived from the Zod schemas
+tests/          Vitest tests
+```
+
+## Design decisions
+
+- **AI output is untrusted input.** Gemini runs in JSON mode and the response is parsed and validated with Zod; out-of-range numbers are clamped, malformed responses return a clean error instead of crashing the UI.
+- **Authorization lives in the query.** Owner-only operations (publish, mark accuracy) filter by `{ _id, userId }`, so touching someone else's prediction returns 404 rather than relying on a separate check.
+- **Vote counters can't drift.** After every vote change the counts are recomputed from the `Vote` collection (unique index on `predictionId + userId`).
+- **Types come from schemas.** `types/` is inferred from `lib/schemas.ts`, so validation and TypeScript can't disagree.
+- **No env vars needed at build time.** The Mongo and Gemini clients are created lazily.
+
+## Known limitations
+
+- Rate limiting (`lib/rate-limit.ts`) is in-memory, so it is per server instance. It is best-effort on serverless; use a shared store such as Upstash Redis for production.
+- Login attempts are not rate limited beyond bcrypt's cost factor.
+- The dashboard and streak calculations load a user's predictions into memory; fine for personal use, should move to aggregation pipelines at scale.
+- The community page doesn't yet show which predictions you've already voted on after a reload.
+- Emails are stored lowercase; accounts created before that change with mixed-case emails need to be recreated or migrated.
+- DB-level behavior is covered by mocked unit tests only; there are no integration tests against a real MongoDB yet.
+
+## Roadmap
+
+- [ ] Deploy to Vercel
+- [ ] Integration tests against an in-memory MongoDB
+- [ ] Shared rate limiting (Redis)
+- [ ] Show the viewer's existing votes in the community feed

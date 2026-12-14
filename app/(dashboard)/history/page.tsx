@@ -21,7 +21,7 @@ export default async function HistoryPage({ searchParams }: Props) {
   const searchQuery = search || "";
 
   const { predictions, total, pages } = await getUserPredictions(
-    (session.user as any).id,
+    session.user.id,
     currentPage,
     searchQuery
   );
@@ -135,7 +135,7 @@ export default async function HistoryPage({ searchParams }: Props) {
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            {predictions.map((p: any) => (
+            {predictions.map((p) => (
               <div
                 key={p._id.toString()}
                 style={{

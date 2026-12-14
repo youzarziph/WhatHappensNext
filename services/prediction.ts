@@ -1,5 +1,9 @@
-import { geminiModel } from "@/lib/gemini";
-import { PredictionResult } from "@/types";
+import { getGeminiModel } from "@/lib/gemini";
+import { predictionResultSchema } from "@/lib/schemas";
+import { UserFacingError } from "@/lib/errors";
+import type { PredictionResult } from "@/types";
+
+export { UserFacingError };
 
 const buildPrompt = (story: string): string => `
 You are an expert story analyst AI. Analyze the following story excerpt deeply and respond ONLY with a valid JSON object — no markdown, no backticks, no explanation.
@@ -93,30 +97,41 @@ Rules:
 - Return pure JSON only, no markdown
 `;
 
-export const generatePrediction = async (
-  story: string
-): Promise<PredictionResult> => {
-  if (!story || story.trim().length < 20) {
-    throw new Error("Story is too short. Give us more to work with.");
-  }
-
-  if (story.trim().length > 3000) {
-    throw new Error("Story is too long. Keep it under 3000 characters.");
-  }
-
-  const prompt = buildPrompt(story.trim());
-  const result = await geminiModel.generateContent(prompt);
-  const raw = result.response.text().trim();
-
-  let parsed: PredictionResult;
+/** Strip markdown fences / surrounding text and parse + validate the model output. */
+export function parseAiResponse(raw: string): PredictionResult {
+  const text = raw.trim();
+  let json: unknown;
 
   try {
-    parsed = JSON.parse(raw);
+    json = JSON.parse(text);
   } catch {
-    const match = raw.match(/\{[\s\S]*\}/);
-    if (!match) throw new Error("AI returned an unexpected format. Try again.");
-    parsed = JSON.parse(match[0]);
+    const match = text.match(/\{[\s\S]*\}/);
+    if (!match) {
+      throw new UserFacingError("AI returned an unexpected format. Try again.", 502);
+    }
+    try {
+      json = JSON.parse(match[0]);
+    } catch {
+      throw new UserFacingError("AI returned an unexpected format. Try again.", 502);
+    }
   }
 
-  return parsed;
+  const result = predictionResultSchema.safeParse(json);
+  if (!result.success) {
+    console.error("Gemini response failed validation:", result.error.issues);
+    throw new UserFacingError("AI returned an incomplete response. Try again.", 502);
+  }
+  return result.data;
+}
+
+export const generatePrediction = async (story: string): Promise<PredictionResult> => {
+  let raw: string;
+  try {
+    const result = await getGeminiModel().generateContent(buildPrompt(story.trim()));
+    raw = result.response.text();
+  } catch (error) {
+    console.error("Gemini request failed:", error);
+    throw new UserFacingError("The AI service is busy right now. Please try again shortly.", 503);
+  }
+  return parseAiResponse(raw);
 };

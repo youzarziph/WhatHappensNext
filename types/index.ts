@@ -1,39 +1,36 @@
-export interface Character {
-  name: string;
-  survivalChance: number;
-}
+import { z } from "zod";
+import {
+  characterSchema,
+  evidenceSchema,
+  predictionModeSchema,
+  predictionResultSchema,
+} from "@/lib/schemas";
 
-export interface Evidence {
-  clue: string;
-  significance: string;
-}
-
-export interface PredictionMode {
-  type: "most_likely" | "dark_ending" | "best_ending" | "unexpected_twist" | "most_emotional";
-  label: string;
-  prediction: string;
-  confidence: number;
-  reasoning: string;
-  characters: Character[];
-}
-
-export interface PredictionResult {
-  mainPrediction: string;
-  confidence: number;
-  characters: Character[];
-  alternativeTimeline: string;
-  genre: string;
-  modes: PredictionMode[];
-  evidence: Evidence[];
-  whatIf: string;
-}
+// Types are derived from the validation schemas so they can never drift apart.
+export type Character = z.infer<typeof characterSchema>;
+export type Evidence = z.infer<typeof evidenceSchema>;
+export type PredictionMode = z.infer<typeof predictionModeSchema>;
+export type PredictionResult = z.infer<typeof predictionResultSchema>;
 
 export interface PredictionRequest {
   story: string;
-  mode?: string;
 }
 
 export interface APIResponse<T> {
   data?: T;
   error?: string;
+}
+
+/** A prediction as it reaches the client (ids/dates serialised). */
+export interface PredictionDTO {
+  _id: string;
+  story: string;
+  result: Pick<PredictionResult, "mainPrediction" | "confidence" | "genre"> &
+    Partial<Omit<PredictionResult, "mainPrediction" | "confidence" | "genre">>;
+  isPublic?: boolean;
+  upvotes: number;
+  downvotes: number;
+  isCorrect?: boolean | null;
+  createdAt: string;
+  userId?: { name: string };
 }

@@ -1,7 +1,14 @@
+import { isValidObjectId } from "mongoose";
 import { connectDB } from "@/lib/mongodb";
+import { UserFacingError } from "@/lib/errors";
+import { escapeRegex } from "@/lib/utils";
 import PredictionModel from "@/models/Prediction";
-import { PredictionResult } from "@/types";
 import VoteModel from "@/models/Vote";
+import type { PredictionResult } from "@/types";
+
+const assertValidId = (id: string) => {
+  if (!isValidObjectId(id)) throw new UserFacingError("Prediction not found.", 404);
+};
 
 export const savePrediction = async (
   userId: string,
@@ -20,15 +27,18 @@ export const getUserPredictions = async (
   await connectDB();
 
   const limit = 5;
+  page = Number.isFinite(page) && page >= 1 ? Math.floor(page) : 1;
   const skip = (page - 1) * limit;
 
-  const query: any = { userId };
+  const query: Record<string, unknown> = { userId };
 
-  if (search) {
+  const term = search.trim().slice(0, 100);
+  if (term) {
+    const pattern = escapeRegex(term);
     query.$or = [
-      { story: { $regex: search, $options: "i" } },
-      { "result.genre": { $regex: search, $options: "i" } },
-      { "result.mainPrediction": { $regex: search, $options: "i" } },
+      { story: { $regex: pattern, $options: "i" } },
+      { "result.genre": { $regex: pattern, $options: "i" } },
+      { "result.mainPrediction": { $regex: pattern, $options: "i" } },
     ];
   }
 
@@ -118,7 +128,7 @@ export const getDashboardStats = async (userId: string) => {
 
   predictions.forEach((p) => {
     if (p.result.modes && Array.isArray(p.result.modes)) {
-      p.result.modes.forEach((m: any) => {
+      p.result.modes.forEach((m) => {
         if (modeCounts[m.type] !== undefined) modeCounts[m.type]++;
       });
     }
@@ -177,12 +187,18 @@ export const getPublicPredictions = async (
   await connectDB();
 
   const limit = 10;
+  page = Number.isFinite(page) && page >= 1 ? Math.floor(page) : 1;
   const skip = (page - 1) * limit;
 
-  const query: any = { isPublic: true };
-  if (genre) query["result.genre"] = { $regex: genre, $options: "i" };
+  const query: Record<string, unknown> = { isPublic: true };
+  const g = genre.trim().slice(0, 50);
+  if (g) query["result.genre"] = { $regex: escapeRegex(g), $options: "i" };
 
-  const sortOption = sort === "top" ? { upvotes: -1 } : { createdAt: -1 };
+  // _id is a tiebreaker so pagination order is stable when scores are equal.
+  const sortOption: Record<string, 1 | -1> =
+    sort === "top"
+      ? { upvotes: -1, createdAt: -1, _id: -1 }
+      : { createdAt: -1, _id: -1 };
 
   const [predictions, total] = await Promise.all([
     PredictionModel.find(query)
@@ -202,73 +218,96 @@ export const getPublicPredictions = async (
   };
 };
 
+/** Publish / unpublish. Only the owner can do this: ownership is part of the query itself. */
 export const togglePublic = async (predictionId: string, userId: string) => {
+  assertValidId(predictionId);
   await connectDB();
 
-  const mongoose = require("mongoose");
-  const db = mongoose.connection.db;
-  const collection = db.collection("predictions");
+  const prediction = await PredictionModel.findOne({ _id: predictionId, userId })
+    .select("isPublic")
+    .lean();
+  if (!prediction) throw new UserFacingError("Prediction not found.", 404);
 
-  const prediction = await collection.findOne({
-    _id: new mongoose.Types.ObjectId(predictionId),
-  });
-
-  if (!prediction) throw new Error("Prediction not found");
-
-  const newValue = prediction.isPublic === true ? false : true;
-
-  await collection.updateOne(
-    { _id: new mongoose.Types.ObjectId(predictionId) },
-    {
-      $set: {
-        isPublic: newValue,
-        upvotes: prediction.upvotes ?? 0,
-        downvotes: prediction.downvotes ?? 0,
-      },
-    }
-  );
-
-  console.log("Force updated isPublic to:", newValue);
-  return newValue;
+  const isPublic = !prediction.isPublic;
+  await PredictionModel.updateOne({ _id: predictionId, userId }, { $set: { isPublic } });
+  return isPublic;
 };
 
+/** Mark a prediction as having come true / not. Owner only. */
+export const setAccuracy = async (
+  predictionId: string,
+  userId: string,
+  isCorrect: boolean
+) => {
+  assertValidId(predictionId);
+  await connectDB();
+
+  const updated = await PredictionModel.findOneAndUpdate(
+    { _id: predictionId, userId },
+    { $set: { isCorrect } },
+    { returnDocument: "after" }
+  ).lean();
+  if (!updated) throw new UserFacingError("Prediction not found.", 404);
+  return isCorrect;
+};
+
+/**
+ * Cast, change or remove a vote. Counters on the prediction are recomputed from the
+ * Vote collection after every change, so they can never drift out of sync.
+ */
 export const votePrediction = async (
   predictionId: string,
   userId: string,
   type: "up" | "down"
 ) => {
+  assertValidId(predictionId);
   await connectDB();
 
-  const existing = await VoteModel.findOne({ predictionId, userId });
-
-  if (existing) {
-    if (existing.type === type) {
-      await VoteModel.deleteOne({ _id: existing._id });
-      const field = type === "up" ? "upvotes" : "downvotes";
-      await PredictionModel.findByIdAndUpdate(predictionId, { $inc: { [field]: -1 } });
-      return { action: "removed" };
-    } else {
-      const oldField = existing.type === "up" ? "upvotes" : "downvotes";
-      const newField = type === "up" ? "upvotes" : "downvotes";
-      existing.type = type;
-      await existing.save();
-      await PredictionModel.findByIdAndUpdate(predictionId, {
-        $inc: { [oldField]: -1, [newField]: 1 },
-      });
-      return { action: "changed" };
-    }
-  } else {
-    await VoteModel.create({ predictionId, userId, type });
-    const field = type === "up" ? "upvotes" : "downvotes";
-    await PredictionModel.findByIdAndUpdate(predictionId, { $inc: { [field]: 1 } });
-    return { action: "added" };
+  const prediction = await PredictionModel.findOne({ _id: predictionId, isPublic: true })
+    .select("userId")
+    .lean();
+  if (!prediction) throw new UserFacingError("Prediction not found.", 404);
+  if (String(prediction.userId) === userId) {
+    throw new UserFacingError("You can't vote on your own prediction.", 403);
   }
+
+  const existing = await VoteModel.findOne({ predictionId, userId });
+  let action: "added" | "changed" | "removed";
+
+  if (existing && existing.type === type) {
+    await VoteModel.deleteOne({ _id: existing._id });
+    action = "removed";
+  } else {
+    // Upsert is safe against double-clicks racing past the unique index.
+    await VoteModel.updateOne(
+      { predictionId, userId },
+      { $set: { type } },
+      { upsert: true }
+    );
+    action = existing ? "changed" : "added";
+  }
+
+  const [upvotes, downvotes] = await Promise.all([
+    VoteModel.countDocuments({ predictionId, type: "up" }),
+    VoteModel.countDocuments({ predictionId, type: "down" }),
+  ]);
+  await PredictionModel.updateOne({ _id: predictionId }, { $set: { upvotes, downvotes } });
+
+  return { action, upvotes, downvotes };
 };
+
+export interface LeaderboardEntry {
+  _id: unknown;
+  name: string;
+  totalUpvotes: number;
+  totalPredictions: number;
+  avgConfidence: number;
+}
 
 export const getLeaderboard = async () => {
   await connectDB();
 
-  const result = await PredictionModel.aggregate([
+  const result = await PredictionModel.aggregate<LeaderboardEntry>([
     { $match: { isPublic: true } },
     {
       $group: {

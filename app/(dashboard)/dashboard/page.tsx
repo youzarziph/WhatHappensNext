@@ -12,8 +12,8 @@ export default async function DashboardPage() {
   }
 
   const [stats, { predictions }] = await Promise.all([
-    getDashboardStats((session.user as any).id),
-    getUserPredictions((session.user as any).id, 1, ""),
+    getDashboardStats(session.user.id),
+    getUserPredictions(session.user.id, 1, ""),
   ]);
 
   return (
@@ -94,7 +94,7 @@ export default async function DashboardPage() {
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            {predictions.slice(0, 3).map((p: any) => (
+            {predictions.slice(0, 3).map((p) => (
               <div
                 key={p._id.toString()}
                 style={{ background: "#011d1c", borderRadius: "16px", padding: "20px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px" }}
